@@ -33,10 +33,20 @@ DirectoryIndex index.html
   RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
   # ── API → Node ─────────────────────────────────────────────────────────
-  # [P] hands the request to mod_proxy. The port here must match PORT in
-  # server/env; if they disagree every API call returns 502 while the rest
-  # of the site looks perfectly healthy.
-  RewriteRule ^api/(.*)$ http://127.0.0.1:5050/api/$1 [P,QSA,L]
+  # This was `[P]`, handing the request straight to mod_proxy. As of December
+  # 2026 mod_proxy is no longer available to .htaccess on this shared host:
+  # every API call returned 403 while the static pages served normally, and a
+  # test rule proxying to port 80 was refused the same way, so it was neither
+  # the port nor the app — the Node process was healthy on 5050 throughout.
+  #
+  # api/index.php carries the request instead. The upstream port lives in
+  # that file now; it must still match PORT in server/env.
+  #
+  # The condition is not optional: the target starts with api/ as well, so
+  # without it the rewrite matches its own output and loops until Apache
+  # gives up with a 500.
+  RewriteCond %{REQUEST_URI} !^/api/index\.php$
+  RewriteRule ^api/ api/index.php [L]
 </IfModule>
 
 <IfModule mod_headers.c>
