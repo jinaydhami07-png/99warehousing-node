@@ -1,15 +1,21 @@
 # AWS App Runner build configuration.
 #
-# The managed Node runtime is used rather than a Dockerfile: there is no image
-# to build or patch, and base-image security updates arrive without a rebuild.
+# App Runner reads this from the repository root it is pointed at, builds the
+# app, and runs it. There is no Dockerfile because the managed Node runtime
+# already provides one — fewer moving parts, and security patches to the base
+# image arrive without a rebuild on your side.
 #
-# PORT is supplied by App Runner. server.js reads it, and since the Vercel work
-# also accepts a Unix socket path, so nothing here needs to pin it.
+# PORT is supplied by App Runner. server.js reads it and, since the Vercel
+# work, also accepts a socket path, so nothing here needs to pin it.
 #
-# No secrets live in this file — it is committed to a public repository.
-# MONGODB_URI, the JWT secrets and the Google client secret are set in the App
-# Runner console. DynamoDB needs no credentials at all: the instance role
-# supplies temporary ones and the SDK picks them up.
+# Secrets are NOT listed here. This file is committed to a public repository.
+# The JWT secrets, ADMIN_PASSKEY and the Google client secret are set in the
+# App Runner console (or better, as references to AWS Secrets Manager).
+#
+# There are deliberately no AWS keys. The instance role supplies credentials
+# for DynamoDB and S3, which is the main reason to run here rather than on
+# shared hosting: today those keys sit in a plain file on a box where an
+# upload once landed world-readable.
 version: 1.0
 runtime: nodejs18
 build:
@@ -19,6 +25,7 @@ build:
       # App Runner supervises the process itself.
       - npm ci --omit=dev
 run:
+  runtime-version: 20
   command: node app.js
   network:
     port: 8080
@@ -27,13 +34,29 @@ run:
       value: production
     - name: PORT
       value: "8080"
-    # App Runner terminates TLS at its load balancer, so the client address
-    # arrives in X-Forwarded-For. Without this, every visitor shares one rate
-    # limit — the proxy's.
+    # Behind App Runner's load balancer, so the client IP arrives in
+    # X-Forwarded-For. Without this, rate limits apply to the proxy rather
+    # than to each visitor.
     - name: TRUST_PROXY
       value: "1"
     - name: AWS_REGION
       value: ap-south-1
-    # Mongo until the data is migrated and verified; then dynamo.
+    # The store is DynamoDB, not MongoDB; this said `mongo`, left over from
+    # before the move, which would have made the app demand a MONGODB_URI it
+    # has no use for and refuse to boot.
     - name: DB_DRIVER
-      value: mongo
+      value: dynamo
+    # Required, and checked at startup: a DynamoDB item is capped at 400KB,
+    # so image bytes cannot live beside the listing and must go to S3.
+    - name: MEDIA_DRIVER
+      value: s3
+    # AWS_S3_BUCKET is NOT set here because the name depends on the account
+    # and region this is deployed into, and the bucket name ends up in the
+    # site's CSP. Set it in the App Runner console alongside the secrets.
+    # It is not optional: MEDIA_DRIVER=s3 without it stops the app at boot.
+    #
+    # Also set there, none of which belong in a public repository:
+    #   JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, ADMIN_PASSKEY,
+    #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL(S),
+    #   CORS_ORIGINS  (must list https://99warehousing.com and the www host,
+    #                  or the browser is refused on every request)
