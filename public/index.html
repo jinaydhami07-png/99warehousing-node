@@ -1102,7 +1102,7 @@
 
     <div class="hero-body">
       <h1 class="hero-h1">Buy, Sell <em>&amp;</em> Rent<br>Warehouses</h1>
-      <p class="hero-sub" id="heroSub" aria-live="polite">Every square foot, verified. Grade-A warehouses across 48 cities — inspected, priced per square foot, and ready to move on.</p>
+      <p class="hero-sub" id="heroSub" aria-live="polite">Every square foot, verified. Industrial warehouses inspected, priced per square foot, and ready to move on.</p>
       <div class="hero-ctas">
         <a href="warehouses.html" class="soft-btn soft-btn-primary">Buy Property</a>
         <a href="submit-listing.html" class="soft-btn">Sell Property</a>
@@ -1111,10 +1111,10 @@
 
     <div class="hero-foot">
       <div class="hero-stats">
-        <div class="stat-card"><span class="stat-num">2,400+</span><span class="stat-label">Listings</span></div>
-        <div class="stat-card"><span class="stat-num">₹240Cr+</span><span class="stat-label">Deals Closed</span></div>
-        <div class="stat-card"><span class="stat-num">48</span><span class="stat-label">Cities</span></div>
-        <div class="stat-card"><span class="stat-num">100%</span><span class="stat-label">Verified</span></div>
+        <!-- Counted from the live catalogue at runtime, never typed in. -->
+        <div class="stat-card"><span class="stat-num" id="statListings">&mdash;</span><span class="stat-label">Listings</span></div>
+        <div class="stat-card"><span class="stat-num" id="statCities">&mdash;</span><span class="stat-label">Cities</span></div>
+        <div class="stat-card"><span class="stat-num">Verified</span><span class="stat-label">Before publishing</span></div>
       </div>
 
       <!-- Dots step through the segment lines above. Real buttons, so
@@ -1276,7 +1276,7 @@
     <div class="glass-card service-card reveal">
       <div class="service-icon">🏭</div>
       <div class="service-title">Warehouse Listings</div>
-      <p class="service-desc">Grade A & B warehouses from 2,000–5,00,000 sq ft across 48 cities. Every listing verified on-site by our team.</p>
+      <p class="service-desc">Grade A & B warehouses from 2,000–5,00,000 sq ft. Every listing reviewed before it is published.</p>
     </div>
     <div class="glass-card service-card reveal">
       <div class="service-icon">🗺️</div>
@@ -1543,7 +1543,7 @@
 
   var dots = Array.prototype.slice.call(rail.querySelectorAll('.soft-dot'));
   var lines = [
-    "Every square foot, verified. Grade-A warehouses across 48 cities \u2014 inspected, priced per square foot, and ready to move on.",
+    "Every square foot, verified. Industrial warehouses \u2014 inspected, priced per square foot, and ready to move on.",
     "Temperature-controlled cold storage with power backup and audited chain-of-custody, for food, pharma, and agri loads.",
     "Logistics parks on the arterial corridors \u2014 dock-high bays, trailer circulation, and space to scale into.",
     "Clear-title industrial land, zoned and serviced, with the approvals mapped out before you commit.",
@@ -1645,6 +1645,25 @@ document.addEventListener('DOMContentLoaded', function () {
     var v = Number(n);
     return isFinite(v) && v > 0 ? v.toLocaleString('en-IN') + ' sq ft' : '—';
   }
+
+  /* Live hero counts. One request for the approved catalogue: the total comes
+     from the pager's own count, and the cities from the rows themselves, so
+     neither can drift from what the site is actually showing.
+     Left as an em dash if the call fails — a stale or invented number is
+     worse than no number. */
+  API.properties.list({ limit: 200 })
+    .then(function (res) {
+      var items = (res && res.items) || [];
+      var total = (res && res.meta && res.meta.total) || items.length;
+      var cities = {};
+      items.forEach(function (p) { if (p.city) cities[String(p.city).trim().toLowerCase()] = 1; });
+
+      var l = document.getElementById('statListings');
+      var c = document.getElementById('statCities');
+      if (l && total) l.textContent = Number(total).toLocaleString('en-IN');
+      if (c && Object.keys(cities).length) c.textContent = Object.keys(cities).length;
+    })
+    .catch(function () { /* leave the dashes */ });
 
   API.properties.list({ limit: 3, sort: 'newest' })
     .then(function (res) {
