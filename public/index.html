@@ -1651,7 +1651,12 @@ document.addEventListener('DOMContentLoaded', function () {
      neither can drift from what the site is actually showing.
      Left as an em dash if the call fails — a stale or invented number is
      worse than no number. */
-  API.properties.list({ limit: 200 })
+  /* 100 is the API's ceiling — asking for more is a 422, which is how this
+     first shipped: the request failed and the counters stayed as dashes.
+     The total is the pager's own count so it stays right at any size; the
+     city tally is drawn from this page of rows, which is exact until the
+     approved catalogue passes 100. */
+  API.properties.list({ limit: 100 })
     .then(function (res) {
       var items = (res && res.items) || [];
       var total = (res && res.meta && res.meta.total) || items.length;
